@@ -185,6 +185,20 @@ function renderTriangle(){
  for(const key of ['a','b','c']){const p=offset(vertices[key],25),[a,b]=sides[key],q=offset({x:(a.x+b.x)/2,y:(a.y+b.y)/2},23);markup+=`<text class="vertex" text-anchor="middle" dominant-baseline="middle" x="${p.x}" y="${p.y}">${key.toUpperCase()}</text><text class="side" text-anchor="middle" dominant-baseline="middle" x="${q.x}" y="${q.y}">${key}</text>`}
  $('triangle').innerHTML=markup;
 }
+const recentVariants=new Map();
+function nextVariant(key,count){
+ const previous=recentVariants.get(key);
+ const pick=Math.floor(Math.random()*(previous===undefined?count:count-1));
+ const selected=previous!==undefined&&pick>=previous?pick+1:pick;
+ recentVariants.set(key,selected);
+ return selected;
+}
+function variedAngle(value,key){
+ const bounds=value<90?[15,84]:value>90&&value<180?[96,169]:value>180&&value<360?[195,340]:null;
+ if(!bounds)return value;
+ const low=Math.max(bounds[0],value-12),high=Math.min(bounds[1],value+12);
+ return low+nextVariant(key,high-low+1);
+}
 function triangleVariant(level,index){
  const shapes={
   1:[[[288.8,407.6],[715.6,350.4],[469.2,134.8]],[[340,410],[640,410],[490,150]],[[270,365],[730,365],[510,120]],[[310,410],[720,350],[420,155]],[[320,385],[650,430],[570,140]],[[300,360],[700,400],[480,150]]],
@@ -197,7 +211,7 @@ function triangleVariant(level,index){
 }
 function startRound(index){
  $('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';
- successRun++;roundIndex=index;roundHelped=false;sceneViewBox='';Object.assign(vertices,triangleVariant(currentLevel,index));
+ successRun++;roundIndex=index;roundHelped=false;sceneViewBox='';Object.assign(vertices,triangleVariant(currentLevel,nextVariant('height'+currentLevel,6)));
  for(const key of ['a','b','c'])vertices[key]={x:500+(vertices[key].x-500)*1.1,y:280+(vertices[key].y-280)*1.1};
  sides.a=[vertices.b,vertices.c];sides.b=[vertices.a,vertices.c];sides.c=[vertices.a,vertices.b];
  TOOL_SIZE=Math.ceil(Math.max(...Object.keys(vertices).map(k=>dist(vertices[k],foot(k)))))+20;
@@ -344,7 +358,7 @@ const angleVertex={x:410,y:300};
 function anglePoint(deg,radius=390){const r=deg*Math.PI/180;return{x:angleVertex.x+radius*Math.cos(r),y:angleVertex.y-radius*Math.sin(r)}}
 function angleCategory(value){return value<90?0:value<180?1:2}
 function goTopics(){refreshProgressExpiry();goHome();mode='lesson';stage='topics';$('menu').hidden=true;$('topics').hidden=false;$('freeEntry').hidden=true}
-function startAngles(level=angleLevel){if(levelCompletions['angle'+level])return;angleLevel=level;angleTasks=angleTaskSets[level].slice(0,5).map(task=>({...task}));prepareMode('angle');angleIndex=0;startAngleTask()}
+function startAngles(level=angleLevel){if(levelCompletions['angle'+level])return;angleLevel=level;angleTasks=angleTaskSets[level].slice(0,5).map((task,i)=>({...task,value:variedAngle(task.value,'measure'+level+':'+i),base:task.base+nextVariant('measureBase'+level+':'+i,25)-12}));prepareMode('angle');angleIndex=0;startAngleTask()}
 function startAngleTask(){
  angleHelped=false; successRun++;$('ruler').classList.remove('snap-motion');stage='angleRange';activeLine=null;pending=null;pointers.clear();gesture=null;unlockInput();$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';$('lines').replaceChildren();$('sideExtensions').replaceChildren();$('altitudeExtensions').replaceChildren();$('intersection').replaceChildren();$('angleReadingCue').replaceChildren();$('angleReadingCue').removeAttribute('data-reading');$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('quiz').hidden=true;$('task').textContent='Miss den Winkel.';$('help').disabled=true;showSvg('ruler',false);$('ruler').style.opacity='1';$('angleRange').hidden=false;$('angleForm').hidden=true;$('angleInput').value='';$('angleMessage').textContent='';$('angleMessage').className='angle-message';$('angleHint').textContent='';
  const task=angleTasks[angleIndex],a=anglePoint(task.base),b=anglePoint(task.base+task.value),arcA=anglePoint(task.base,90),arcB=anglePoint(task.base+task.value,90),label=anglePoint(task.base+task.value/2,119),large=task.value>180?1:0;
@@ -430,6 +444,9 @@ const angleKinds=[
  {key:'full',name:'Voller Winkel',range:'α = 360°',choice:'Genau 360°',example:360,reason:'Der Bogen zeigt eine ganze Drehung. Danach liegen beide Schenkel wieder übereinander. Das sind genau 360°.'}
 ];
 const guessTasks=[{value:38,base:12},{value:124,base:-24},{value:90,base:18},{value:245,base:42},{value:180,base:-15},{value:360,base:28},{value:143,base:-38},{value:62,base:32},{value:360,base:-20},{value:180,base:48},{value:292,base:8},{value:90,base:-26}];
+let guessOffset=0;
+function variedGuessTask(index){return guessTasks[(index+guessOffset)%guessTasks.length]}
+
 let guessIndex=0;
 function angleKind(value){return value===90?angleKinds[1]:value===180?angleKinds[3]:value===360?angleKinds[5]:value<90?angleKinds[0]:value<180?angleKinds[2]:angleKinds[4]}
 function angleReason(value){return angleKind(value).reason}
@@ -440,15 +457,15 @@ function estimateDiagram(value,base,vertex,length,arcRadius){
  if(value===360){const end=p(base-8,arcRadius),r=(base-8)*Math.PI/180,t={x:Math.sin(r),y:Math.cos(r)},n={x:Math.cos(r),y:-Math.sin(r)};markup+=`<path d="M${end.x} ${end.y} L${end.x-t.x*12+n.x*5} ${end.y-t.y*12+n.y*5} L${end.x-t.x*12-n.x*5} ${end.y-t.y*12-n.y*5} Z" fill="#147c75"/>`}
  return markup;
 }
-function startGuessing(){if(levelCompletions.guess)return;prepareMode('guess');guessIndex=0;startGuessTask()}
+function startGuessing(){if(levelCompletions.guess)return;prepareMode('guess');guessOffset=nextVariant('guessStart',guessTasks.length);guessIndex=0;startGuessTask()}
 function startGuessTask(){guessHelped=false;
  successRun++;stage='guess';activeLine?.el.remove();activeLine=null;pending=null;pointers.clear();gesture=null;unlockInput();$('quiz').hidden=true;$('anglePanel').hidden=true;showSvg('ruler',false);showSvg('rulerNumbers',false);showSvg('triangle',false);showSvg('angleDrawing',true);$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';for(const id of ['lines','sideExtensions','altitudeExtensions','intersection','angleReadingCue'])$(id).replaceChildren();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('guessMessage').textContent='';$('guessMessage').className='guess-message';
- const task=guessTasks[guessIndex],naming=guessIndex%2===1,vertex={x:410,y:300},length=340,radius=95,p=deg=>({x:vertex.x+length*Math.cos(deg*Math.PI/180),y:vertex.y-length*Math.sin(deg*Math.PI/180)}),points=[p(task.base),p(task.base+task.value),{x:vertex.x-110,y:vertex.y-110},{x:vertex.x+110,y:vertex.y+110}],minX=Math.min(...points.map(q=>q.x))-36,minY=Math.min(...points.map(q=>q.y))-36,maxX=Math.max(...points.map(q=>q.x))+36,maxY=Math.max(...points.map(q=>q.y))+36;
+ const task=variedGuessTask(guessIndex),naming=guessIndex%2===1,vertex={x:410,y:300},length=340,radius=95,p=deg=>({x:vertex.x+length*Math.cos(deg*Math.PI/180),y:vertex.y-length*Math.sin(deg*Math.PI/180)}),points=[p(task.base),p(task.base+task.value),{x:vertex.x-110,y:vertex.y-110},{x:vertex.x+110,y:vertex.y+110}],minX=Math.min(...points.map(q=>q.x))-36,minY=Math.min(...points.map(q=>q.y))-36,maxX=Math.max(...points.map(q=>q.x))+36,maxY=Math.max(...points.map(q=>q.y))+36;
  $('angleDrawing').innerHTML=estimateDiagram(task.value,task.base,vertex,length,radius);sceneViewBox=`${minX} ${minY} ${maxX-minX} ${maxY-minY}`;svg.setAttribute('viewBox',sceneViewBox);$('task').textContent=naming?'Wie heißt dieser Winkel?':'In welchem Bereich liegt der Winkel?';$('guessOptions').replaceChildren();
  for(const kind of angleKinds){const button=document.createElement('button');button.type='button';button.textContent=naming?kind.name:kind.choice;button.dataset.guess=kind.key;button.onclick=()=>answerGuess(kind.key);$('guessOptions').append(button)}
 }
 function answerGuess(key){
- if(stage!=='guess'||$('angleTypesHelp').open)return;const correct=angleKind(guessTasks[guessIndex].value);
+ if(stage!=='guess'||$('angleTypesHelp').open)return;const correct=angleKind(variedGuessTask(guessIndex).value);
  if(key!==correct.key){$('guessMessage').textContent='Das passt nicht. '+correct.reason;$('guessMessage').className='guess-message wrong';return}
  stage='guessSuccess';$('guessMessage').textContent='Richtig!';$('guessMessage').className='guess-message';const run=++successRun,flash=$('successFlash');flash.textContent='Ja!';flash.classList.add('show');celebrate(45);
  setTimeout(()=>{if(run!==successRun||stage!=='guessSuccess')return;if(guessHelped){startGuessTask();$('guessMessage').textContent='Jetzt noch einmal ohne Hilfe.';return}guessIndex++;if(guessIndex<guessTasks.length)startGuessTask();else finishGuessing()},2100);
@@ -460,6 +477,7 @@ $('topicGuess').onclick=()=>showSingleLevel('guess');$('guessHelp').onclick=()=>
 const triangleClassNames={equilateral:'Gleichseitiges Dreieck',isosceles:'Gleichschenkliges Dreieck',scalene:'Verschiedenseitiges Dreieck',acute:'Spitzwinkliges Dreieck',right:'Rechtwinkliges Dreieck',obtuse:'Stumpfwinkliges Dreieck'};
 const triangleClassReasons={equilateral:'Alle drei Seiten sind gleich lang. Die genaueste Bezeichnung ist deshalb gleichseitiges Dreieck.',isosceles:'Zwei Seiten sind gleich lang, die dritte ist anders. Gleiche Farben und gleiche Strichmarkierungen zeigen die gleich langen Seiten.',scalene:'Alle drei Seiten sind unterschiedlich lang. Deshalb hat jede Seite eine andere Farbe und eine andere Strichmarkierung.',acute:'Alle drei Winkel sind kleiner als 90°. Das Dreieck ist deshalb spitzwinklig.',right:'Ein Winkel ist genau 90°. Das macht das Dreieck rechtwinklig.',obtuse:'Ein Winkel ist größer als 90°. Das macht das Dreieck stumpfwinklig.'};
 const triangleClassBases={equilateral:[[-180,100],[180,100],[0,100-180*Math.sqrt(3)]],isosceles:[[-150,140],[150,140],[0,-180]],scalene:[[-180,130],[200,100],[-120,-180]],acute:[[-180,130],[190,100],[-35,-185]],right:[[-160,130],[200,130],[-160,-150]],obtuse:[[-210,110],[210,110],[-60,-40]]};
+let triangleClassOffset=0;
 const triangleClassTasks=[['sides','equilateral',-8],['angles','acute',28],['sides','isosceles',35],['angles','right',-30],['sides','scalene',-25],['angles','obtuse',46],['sides','scalene',62],['angles','obtuse',-19],['sides','equilateral',-37],['angles','acute',-55],['sides','isosceles',-53],['angles','right',38]];
 const trianglePictureOrder=['right','scalene','obtuse','equilateral','acute','isosceles','equilateral','right','isosceles','obtuse','scalene','acute'];
 triangleClassTasks.splice(0,triangleClassTasks.length,...triangleClassTasks.flatMap((task,i)=>{const type=trianglePictureOrder[i];return[task,[['equilateral','isosceles','scalene'].includes(type)?'sides':'angles',type,task[2]+23,true]]}));
@@ -479,10 +497,10 @@ function triangleClassDiagram(points,basis){
  return markup;
 }
 function triangleClassView(points){const x=Math.min(...points.map(p=>p.x))-55,y=Math.min(...points.map(p=>p.y))-55,w=Math.max(...points.map(p=>p.x))-x+55,h=Math.max(...points.map(p=>p.y))-y+55;return`${x} ${y} ${w} ${h}`}
-function startTriangleTypes(){if(levelCompletions.triangleTypes)return;prepareMode('triangleTypes');$('guessPanel').hidden=false;$('guessHelp').hidden=false;$('help').hidden=true;$('resetTool').hidden=true;$('restart').hidden=true;triangleClassIndex=0;startTriangleClassTask()}
-function startTriangleClassTask(){triangleClassHelped=false;successRun++;stage='triangleClass';unlockInput();$('quiz').hidden=true;showSvg('ruler',false);showSvg('triangle',false);showSvg('angleDrawing',true);$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';for(const id of ['lines','sideExtensions','altitudeExtensions','intersection','angleReadingCue'])$(id).replaceChildren();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('guessMessage').textContent='';$('guessMessage').className='guess-message';const [basis,type,rotation,picture]=triangleClassTasks[triangleClassIndex],points=triangleClassPoints(type,rotation);$('exercise').setAttribute('data-class-format',picture?'picture':'text');if(picture){renderTrianglePictureChoices(basis,type,rotation);return}$('angleDrawing').innerHTML=triangleClassDiagram(points,basis);sceneViewBox=triangleClassView(points);svg.setAttribute('viewBox',sceneViewBox);$('task').textContent=basis==='sides'?'Bestimme die Dreiecksart nach den Seiten.':'Bestimme die Dreiecksart nach den Winkeln.';$('guessOptions').replaceChildren();for(const key of basis==='sides'?['equilateral','isosceles','scalene']:['acute','right','obtuse']){const button=document.createElement('button');button.type='button';button.dataset.triangleType=key;button.textContent=triangleClassNames[key];button.onclick=()=>answerTriangleClass(key);$('guessOptions').append(button)}}
+function startTriangleTypes(){if(levelCompletions.triangleTypes)return;prepareMode('triangleTypes');$('guessPanel').hidden=false;$('guessHelp').hidden=false;$('help').hidden=true;$('resetTool').hidden=true;$('restart').hidden=true;triangleClassOffset=nextVariant('triangleTypesStart',triangleClassTasks.length/2)*2;triangleClassIndex=0;startTriangleClassTask()}
+function startTriangleClassTask(){triangleClassHelped=false;successRun++;stage='triangleClass';unlockInput();$('quiz').hidden=true;showSvg('ruler',false);showSvg('triangle',false);showSvg('angleDrawing',true);$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';for(const id of ['lines','sideExtensions','altitudeExtensions','intersection','angleReadingCue'])$(id).replaceChildren();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('guessMessage').textContent='';$('guessMessage').className='guess-message';const [basis,type,rotation,picture]=triangleClassTasks[(triangleClassIndex+triangleClassOffset)%triangleClassTasks.length],points=triangleClassPoints(type,rotation);$('exercise').setAttribute('data-class-format',picture?'picture':'text');if(picture){renderTrianglePictureChoices(basis,type,rotation);return}$('angleDrawing').innerHTML=triangleClassDiagram(points,basis);sceneViewBox=triangleClassView(points);svg.setAttribute('viewBox',sceneViewBox);$('task').textContent=basis==='sides'?'Bestimme die Dreiecksart nach den Seiten.':'Bestimme die Dreiecksart nach den Winkeln.';$('guessOptions').replaceChildren();for(const key of basis==='sides'?['equilateral','isosceles','scalene']:['acute','right','obtuse']){const button=document.createElement('button');button.type='button';button.dataset.triangleType=key;button.textContent=triangleClassNames[key];button.onclick=()=>answerTriangleClass(key);$('guessOptions').append(button)}}
 function renderTrianglePictureChoices(basis,type,rotation){showSvg('angleDrawing',false);$('task').textContent='Finde das '+triangleClassNames[type].replace('Dreieck','').trim().toLowerCase().replace(/es$/,'e')+' Dreieck.';$('guessOptions').replaceChildren();const options=basis==='sides'?['equilateral','isosceles','scalene']:['acute','right','obtuse'],shift=(triangleClassIndex+Math.floor(triangleClassIndex/4))%3;for(let i=0;i<3;i++){const key=options[(i+shift)%3],points=triangleClassPoints(key,rotation+i*37),button=document.createElement('button');button.type='button';button.dataset.triangleType=key;button.setAttribute('aria-label',`Dreieck ${i+1}`);button.innerHTML=`<svg viewBox="${triangleClassView(points)}" aria-hidden="true">${triangleClassDiagram(points,basis)}</svg><span>Dreieck ${i+1}</span>`;button.onclick=()=>answerTriangleClass(key);$('guessOptions').append(button)}}
-function answerTriangleClass(key){if(stage!=='triangleClass'||$('angleTypesHelp').open)return;const [,correct]=triangleClassTasks[triangleClassIndex];if(key!==correct){$('guessMessage').textContent='Schau noch einmal hin. '+triangleClassReasons[correct];$('guessMessage').className='guess-message wrong';return}stage='triangleClassSuccess';$('guessMessage').textContent='Richtig!';$('guessMessage').className='guess-message';const run=++successRun;$('successFlash').textContent='Ja!';$('successFlash').classList.add('show');celebrate(45);setTimeout(()=>{if(run!==successRun||stage!=='triangleClassSuccess')return;if(triangleClassHelped){startTriangleClassTask();$('guessMessage').textContent='Jetzt noch einmal ohne Hilfe.';return}triangleClassIndex++;if(triangleClassIndex<triangleClassTasks.length)startTriangleClassTask();else{markLevelComplete('triangleTypes');showSingleLevel('triangleTypes')}},2100)}
+function answerTriangleClass(key){if(stage!=='triangleClass'||$('angleTypesHelp').open)return;const [,correct]=triangleClassTasks[(triangleClassIndex+triangleClassOffset)%triangleClassTasks.length];if(key!==correct){$('guessMessage').textContent='Schau noch einmal hin. '+triangleClassReasons[correct];$('guessMessage').className='guess-message wrong';return}stage='triangleClassSuccess';$('guessMessage').textContent='Richtig!';$('guessMessage').className='guess-message';const run=++successRun;$('successFlash').textContent='Ja!';$('successFlash').classList.add('show');celebrate(45);setTimeout(()=>{if(run!==successRun||stage!=='triangleClassSuccess')return;if(triangleClassHelped){startTriangleClassTask();$('guessMessage').textContent='Jetzt noch einmal ohne Hilfe.';return}triangleClassIndex++;if(triangleClassIndex<triangleClassTasks.length)startTriangleClassTask();else{markLevelComplete('triangleTypes');showSingleLevel('triangleTypes')}},2100)}
 function showTriangleTypesHelp(){if(mode!=='triangleTypes'||stage!=='triangleClass')return;triangleClassHelped=true;$('typesHelpTitle').textContent='Dreiecke nach Seiten und Winkeln';$('typeCards').innerHTML=['equilateral','isosceles','scalene','acute','right','obtuse'].map(type=>{const basis=['equilateral','isosceles','scalene'].includes(type)?'sides':'angles',points=triangleClassPoints(type);return`<article class="type-card"><h3>${triangleClassNames[type]}</h3><p>${basis==='sides'?'Nach den Seiten':'Nach den Winkeln'}</p><svg viewBox="${triangleClassView(points)}" role="img" aria-label="Beispiel: ${triangleClassNames[type]}">${triangleClassDiagram(points,basis)}</svg><p class="example">${triangleClassReasons[type]}</p></article>`}).join('');$('angleTypesHelp').showModal()}
 $('topicTriangleTypes').onclick=()=>showSingleLevel('triangleTypes');
 
@@ -507,7 +525,7 @@ let pbFreeTopic='pb';
 function startPB(free=false,level=free?2:1){pbFreeTopic='pb';if(!free&&pbCounts[level]>=pbRequired[level])return;pbLevel=level;$('exercise').setAttribute('data-pb-level',String(level));prepareMode(free?'pbFree':'pb');$('eraser').hidden=false;$('help').hidden=free;$('taskPanel').hidden=free;$('pbPanel').hidden=free;showSvg('rulerNumbers',false);showSvg('baselineScale',true);startPBRound(free?0:pbCounts[level])}
 function drawBaselineScale(){let markup='';for(let x=-Math.floor(TOOL_SIZE/4)*4;x<=TOOL_SIZE;x+=4){const cm=x%40===0,half=x%20===0,length=cm?11:half?8:4;markup+=`<line x1="${x}" y1="0" x2="${x}" y2="${-length}" stroke="#3b626b" stroke-width="${cm?1.1:.65}"/>`;if(cm&&Math.abs(x)<TOOL_SIZE-15)markup+=`<text x="${x}" y="-21" text-anchor="middle" font-size="${x===0?18:16}" font-weight="${x===0?750:550}" font-family="system-ui,sans-serif" fill="#244c55">${Math.abs(x/40)}</text>`}markup+=`<text x="${-TOOL_SIZE+48}" y="-38" font-size="13" font-family="system-ui,sans-serif" fill="#49676e">cm</text><text x="${TOOL_SIZE-68}" y="-38" font-size="13" font-family="system-ui,sans-serif" fill="#49676e">cm</text>`;$('baselineScale').innerHTML=markup}
 function resetPBTool(){if(isAB()&&!compassActive){tool=abPhase==='mark'&&abMeasurePoses.has(target)?{...abMeasurePoses.get(target)}:{x:470,y:430,angle:-8};drawTool();setEraser(false);return}if(compassActive){resetCompass();return}const points=pbLevel===1?[vertices.a,vertices.b]:Object.values(vertices);tool={x:(Math.min(...points.map(p=>p.x))+Math.max(...points.map(p=>p.x)))/2,y:Math.max(...points.map(p=>p.y))+18,angle:0};$('ruler').style.opacity='1';$('ruler').classList.remove('snap-motion');drawTool();setEraser(false)}
-function startPBRound(index){pbRoundHelped=false;successRun++;$('pbCircleContinue').hidden=true;pbRound=index;target='c';pbPhase='point';pending=null;activeLine=null;pointers.clear();gesture=null;pbMarks.clear();pbLines.clear();freeStrokes=[];sceneViewBox='';Object.assign(vertices,mode==='median'?medianProblemGeometry(index):pbProblemGeometry(pbLevel,index));sides.a=[vertices.b,vertices.c];sides.b=[vertices.a,vertices.c];sides.c=[vertices.a,vertices.b];TOOL_SIZE=Math.max(240,Math.ceil((Math.max(...pbKeys().map(k=>dist(sides[k][0],sides[k][1])))/2+40)/40)*40);for(const id of ['lines','sideExtensions','altitudeExtensions','intersection','angleReadingCue'])$(id).replaceChildren();$('quiz').hidden=true;$('feedback').close();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';showSvg('angleDrawing',false);showSvg('triangle',true);showSvg('ruler',true);showSvg('rulerNumbers',false);showSvg('baselineScale',true);$('rulerOutline').setAttribute('d',`M${-TOOL_SIZE} 0 L${TOOL_SIZE} 0 L0 ${-TOOL_SIZE} Z`);const r=Math.round(TOOL_SIZE*.4);$('rulerArc').setAttribute('d',`M${-r} 0 A${r} ${r} 0 0 1 ${r} 0`);$('rulerMiddle').setAttribute('d',`M0 0 L0 ${-TOOL_SIZE}`);drawBaselineScale();compassActive=false;showSvg('compass',false);$('compassControls').hidden=true;$('circumcircle').replaceChildren();resetPBTool();renderPBGeometry();fitPBScene();unlockInput();updatePBTask()}
+function startPBRound(index){pbRoundHelped=false;successRun++;$('pbCircleContinue').hidden=true;pbRound=index;target='c';pbPhase='point';pending=null;activeLine=null;pointers.clear();gesture=null;pbMarks.clear();pbLines.clear();freeStrokes=[];sceneViewBox='';Object.assign(vertices,mode==='median'?medianProblemGeometry(nextVariant('median',6)):pbProblemGeometry(pbLevel,nextVariant('pb'+pbLevel,pbLevel===1?6:3)));sides.a=[vertices.b,vertices.c];sides.b=[vertices.a,vertices.c];sides.c=[vertices.a,vertices.b];TOOL_SIZE=Math.max(240,Math.ceil((Math.max(...pbKeys().map(k=>dist(sides[k][0],sides[k][1])))/2+40)/40)*40);for(const id of ['lines','sideExtensions','altitudeExtensions','intersection','angleReadingCue'])$(id).replaceChildren();$('quiz').hidden=true;$('feedback').close();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';showSvg('angleDrawing',false);showSvg('triangle',true);showSvg('ruler',true);showSvg('rulerNumbers',false);showSvg('baselineScale',true);$('rulerOutline').setAttribute('d',`M${-TOOL_SIZE} 0 L${TOOL_SIZE} 0 L0 ${-TOOL_SIZE} Z`);const r=Math.round(TOOL_SIZE*.4);$('rulerArc').setAttribute('d',`M${-r} 0 A${r} ${r} 0 0 1 ${r} 0`);$('rulerMiddle').setAttribute('d',`M0 0 L0 ${-TOOL_SIZE}`);drawBaselineScale();compassActive=false;showSvg('compass',false);$('compassControls').hidden=true;$('circumcircle').replaceChildren();resetPBTool();renderPBGeometry();fitPBScene();unlockInput();updatePBTask()}
 function pbShowRuler(){compassActive=false;showSvg('compass',false);showSvg('ruler',true);$('compassControls').hidden=true;$('resetTool').textContent='Geodreieck zurücksetzen';$('intersection').replaceChildren();$('altitudeExtensions').replaceChildren();$('circumcircle').replaceChildren()}
 function updatePBTask(){if(exam.active){updateExamPBTask();return}if(mode==='median'){updateMedianTask();return}if(mode==='pbFree'){stage='pbFree';return}for(const key of pbKeys()){if(!pbMarks.has(key)){pbShowRuler();target=key;pbPhase='point';stage='pbPoint';$('task').textContent=pbLevel===1?'Markiere den Mittelpunkt von AB.':`Markiere den Mittelpunkt von ${key}.`;$('pbHint').textContent=`Lege die Grundlinie auf ${pbLevel===1?'AB':key}. Verschiebe bis zu gleichen Abständen links und rechts der 0. Tippe dann kurz nahe der 0.`;return}if(!pbLines.has(key)){pbShowRuler();target=key;pbPhase='line';stage='pbLine';$('task').textContent=pbLevel===1?'Zeichne die Mittelsenkrechte zu AB.':`Zeichne die Mittelsenkrechte zu ${key}.`;$('pbHint').textContent='Drehe das Geodreieck um 90°: Seine Mittellinie liegt auf der Strecke. Ziehe an der langen Kante eine Gerade durch das Kreuz – auf beiden Seiten der Strecke.';return}}if(pbLevel===3)beginCompassTask();else finishPBRound()}
 function finishPBRound(){recordPBTask()}
@@ -613,7 +631,7 @@ function updateExamButtons(){for(const [topic,id] of [['height','heightExam'],['
 function examInstruction(){if(exam.topic==='ab')return abLevel===1?'Zeichne die Winkelhalbierende ein.':abLevel===2?'Zeichne alle Winkelhalbierenden ein.':'Konstruiere den Inkreis des Dreiecks.';return exam.topic==='height'?'Zeichne alle Höhen ein.':exam.topic==='median'?'Zeichne alle Seitenhalbierenden ein.':exam.topic==='angle'?'Miss den Winkel.':pbLevel===1?'Zeichne die Mittelsenkrechte der Strecke ein.':pbLevel===2?'Zeichne alle Mittelsenkrechten ein.':'Konstruiere den Umkreis des Dreiecks.'}
 function applyExamUI(){$('examTool').textContent=compassActive?'Geodreieck':'Zirkel';$('exercise').setAttribute('data-exam','true');$('examPanel').hidden=false;$('examTool').hidden=!((exam.topic==='pb'&&pbLevel===3)||(exam.topic==='ab'&&abLevel===3));$('task').textContent=examInstruction();$('help').hidden=false;$('guessHelp').hidden=true;$('pbPanel').hidden=true;$('angleHint').textContent='';$('angleEstimate').hidden=true;$('angleRange').hidden=true;$('quiz').hidden=true;$('restart').textContent='Prüfung neu starten';$('eraser').hidden=exam.topic==='angle';$('angleForm').querySelector('button').hidden=true}
 function startExam(topic){if(examCompleted[topic])return;exam={active:true,topic,index:0};startExamRound()}
-function startExamRound(){resetExamFeedback();exam.strokes=[];exam.passed=false;exam.helped=false;clearCompassTrace();const level=exam.index+1;if(exam.topic==='ab'){abLevel=level;prepareMode('ab');startABRound(exam.index)}else if(exam.topic==='height'){currentLevel=level;prepareMode('lesson');startRound(exam.index)}else if(exam.topic==='angle'){angleLevel=level;angleTasks=[{value:[42,128,238][exam.index],base:[0,22,-18][exam.index]}];angleIndex=0;prepareMode('angle');startAngleTask();if(stage==='angleRange')chooseAngleRange(angleCategory(angleTasks[0].value))}else{pbLevel=exam.topic==='median'?2:level;prepareMode(exam.topic==='median'?'median':'pb');$('exercise').setAttribute('data-pb-level',String(pbLevel));$('eraser').hidden=false;startPBRound(exam.index)}applyExamUI()}
+function startExamRound(){resetExamFeedback();exam.strokes=[];exam.passed=false;exam.helped=false;clearCompassTrace();const level=exam.index+1;if(exam.topic==='ab'){abLevel=level;prepareMode('ab');startABRound(exam.index)}else if(exam.topic==='height'){currentLevel=level;prepareMode('lesson');startRound(exam.index)}else if(exam.topic==='angle'){angleLevel=level;angleTasks=[{value:variedAngle([42,128,238][exam.index],'measureExam'+exam.index),base:[0,22,-18][exam.index]+nextVariant('measureExamBase'+exam.index,25)-12}];angleIndex=0;prepareMode('angle');startAngleTask();if(stage==='angleRange')chooseAngleRange(angleCategory(angleTasks[0].value))}else{pbLevel=exam.topic==='median'?2:level;prepareMode(exam.topic==='median'?'median':'pb');$('exercise').setAttribute('data-pb-level',String(pbLevel));$('eraser').hidden=false;startPBRound(exam.index)}applyExamUI()}
 function returnExamMenu(topic){if(topic==='ab')showABMenu();else if(topic==='height')goHome();else if(topic==='angle')showAngleLevels();else if(topic==='pb')showPBMenu();else showMedianMenu();updateExamButtons()}
 function completeExamTask(){$('pbCircleContinue').hidden=true;if(!exam.active||stage==='examSuccess'||stage==='examDone')return;const run=++successRun,topic=exam.topic,last=exam.index>=(topic==='median'?0:2);stage=last?'examDone':'examSuccess';if(last){examCompleted[topic]=true;writeProgress('hoehenwerkstatt-exams-v1',{completed:examCompleted})}$('successFlash').textContent=last?'Prüfung geschafft!':'Ja, geschafft!';$('successFlash').classList.add('grand','show');celebrate(last?180:100);lockInput();setTimeout(()=>{if(run!==successRun||!exam.active)return;if(last){exam.active=false;returnExamMenu(topic)}else{exam.index++;startExamRound()}},3100)}
 function assessExamHeight(line){const remaining=['a','b','c'].filter(k=>!heightLines.has(k));let best=null;for(const key of remaining){const result=assess(line.start,line.end,key,line.toolPose);if(result.ok){target=key;return result}const score=lineDistance(vertices[key],line.start,line.end)+lineDistance(foot(key),line.start,line.end);if(!best||score<best.score)best={score,result}}return best?.result||{ok:false,text:'Diese Höhe hast du bereits eingezeichnet.'}}
@@ -670,7 +688,7 @@ function circleCenter(){return isAB()?incenter():circumcenter()}
 function circleRadius(){const o=circleCenter();return isAB()?lineDistance(o,...sides.c):dist(o,vertices.a)}
 function circleSnapTargets(){const o=circleCenter();return isAB()?Object.values(sides).map(([a,b])=>onEdge(o,{a,b})):Object.values(vertices)}
 function startAB(level=1,free=false){if(!free&&abCounts[level]>=abRequired[level])return;abLevel=level;prepareMode(free?'abFree':'ab');startABRound(free?0:abCounts[level]);if(level===3&&!free)$('incircleIntro').showModal()}
-function startABRound(index){abMarks.clear();abMeasurePoses.clear();successRun++;abRound=index;pbRoundHelped=false;abLines.clear();abMeasured.clear();abHalved.clear();pbMarks.clear();pbLines.clear();freeStrokes=[];pending=null;activeLine=null;pointers.clear();gesture=null;clearCompassTrace();compassActive=false;sceneViewBox='';Object.assign(vertices,abGeometry(abLevel,index));sides.a=[vertices.b,vertices.c];sides.b=[vertices.a,vertices.c];sides.c=[vertices.a,vertices.b];TOOL_SIZE=340;for(const id of ['lines','sideExtensions','altitudeExtensions','intersection','angleReadingCue','circumcircle','examHighlights'])$(id).replaceChildren();$('feedback').close();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';$('quiz').hidden=true;showSvg('compass',false);showSvg('baselineScale',false);showSvg('rulerNumbers',true);showSvg('ruler',true);$('ruler').style.opacity='1';$('rulerOutline').setAttribute('d',`M${-TOOL_SIZE} 0 L${TOOL_SIZE} 0 L0 ${-TOOL_SIZE} Z`);$('rulerArc').setAttribute('d',`M${-TOOL_SIZE*.58} 0 A${TOOL_SIZE*.58} ${TOOL_SIZE*.58} 0 0 1 ${TOOL_SIZE*.58} 0`);$('rulerMiddle').setAttribute('d',`M0 0 L0 ${-TOOL_SIZE}`);drawAngleScale(TOOL_SIZE*.58);tool={x:470,y:430,angle:-8};drawTool();$('resetTool').textContent='Geodreieck zurücksetzen';$('pbPanel').hidden=true;$('eraser').hidden=false;setEraser(false);renderAB();const points=[...Object.values(vertices),...rulerEdges().map(e=>e.a)],x=Math.min(...points.map(p=>p.x))-38,y=Math.min(...points.map(p=>p.y))-38,maxX=Math.max(...points.map(p=>p.x))+38,maxY=Math.max(...points.map(p=>p.y))+38;sceneViewBox=`${x} ${y} ${maxX-x} ${maxY-y}`;svg.setAttribute('viewBox',sceneViewBox);$('abInput').value='';$('abMessage').textContent='';$('abPanel').hidden=mode==='abFree'||exam.active;$('help').hidden=mode==='abFree';$('taskPanel').hidden=mode==='abFree';unlockInput();updateABTask()}
+function startABRound(index){abMarks.clear();abMeasurePoses.clear();successRun++;abRound=index;pbRoundHelped=false;abLines.clear();abMeasured.clear();abHalved.clear();pbMarks.clear();pbLines.clear();freeStrokes=[];pending=null;activeLine=null;pointers.clear();gesture=null;clearCompassTrace();compassActive=false;sceneViewBox='';Object.assign(vertices,abGeometry(abLevel,nextVariant('bisector'+abLevel,6)));sides.a=[vertices.b,vertices.c];sides.b=[vertices.a,vertices.c];sides.c=[vertices.a,vertices.b];TOOL_SIZE=340;for(const id of ['lines','sideExtensions','altitudeExtensions','intersection','angleReadingCue','circumcircle','examHighlights'])$(id).replaceChildren();$('feedback').close();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();$('finishedScene').setAttribute('transform','');$('finishedScene').style.opacity='1';$('quiz').hidden=true;showSvg('compass',false);showSvg('baselineScale',false);showSvg('rulerNumbers',true);showSvg('ruler',true);$('ruler').style.opacity='1';$('rulerOutline').setAttribute('d',`M${-TOOL_SIZE} 0 L${TOOL_SIZE} 0 L0 ${-TOOL_SIZE} Z`);$('rulerArc').setAttribute('d',`M${-TOOL_SIZE*.58} 0 A${TOOL_SIZE*.58} ${TOOL_SIZE*.58} 0 0 1 ${TOOL_SIZE*.58} 0`);$('rulerMiddle').setAttribute('d',`M0 0 L0 ${-TOOL_SIZE}`);drawAngleScale(TOOL_SIZE*.58);tool={x:470,y:430,angle:-8};drawTool();$('resetTool').textContent='Geodreieck zurücksetzen';$('pbPanel').hidden=true;$('eraser').hidden=false;setEraser(false);renderAB();const points=[...Object.values(vertices),...rulerEdges().map(e=>e.a)],x=Math.min(...points.map(p=>p.x))-38,y=Math.min(...points.map(p=>p.y))-38,maxX=Math.max(...points.map(p=>p.x))+38,maxY=Math.max(...points.map(p=>p.y))+38;sceneViewBox=`${x} ${y} ${maxX-x} ${maxY-y}`;svg.setAttribute('viewBox',sceneViewBox);$('abInput').value='';$('abMessage').textContent='';$('abPanel').hidden=mode==='abFree'||exam.active;$('help').hidden=mode==='abFree';$('taskPanel').hidden=mode==='abFree';unlockInput();updateABTask()}
 function renderAB(){if(abLevel===1){const p=vertices.c,u=sub(vertices.a,p),v=sub(vertices.b,p),base=-Math.atan2(u.y,u.x)*180/Math.PI,sign=(u.x*v.y-u.y*v.x)<0?1:-1;showSvg('triangle',false);showSvg('angleDrawing',true);$('angleDrawing').innerHTML=estimateDiagram(sign*abAngle('c'),base,p,310,75)}else{showSvg('angleDrawing',false);showSvg('triangle',true);renderTriangle();for(const key of ['a','b','c']){const p=vertices[key],[a,b]=abArms(key),u=sub(a,p),v=sub(b,p),q={x:p.x+u.x/len(u)*40,y:p.y+u.y/len(u)*40},r={x:p.x+v.x/len(v)*40,y:p.y+v.y/len(v)*40},cross=u.x*v.y-u.y*v.x;$('triangle').innerHTML+=`<path d="M${q.x} ${q.y} A40 40 0 0 ${cross>0?1:0} ${r.x} ${r.y}" stroke="#8dbbb1" stroke-width="2" fill="none"/>`}}}
 function updateABTask(){$('abConfirmMark').hidden=true;$('angleReadingCue').replaceChildren();if(mode==='abFree'){stage='pbFree';return}if(exam.active){stage=compassActive?'pbCenter':'pbPoint';applyExamUI();return}for(const key of abKeys()){if(abLines.has(key))continue;target=key;stage='pbPoint';pbPhase='line';showSvg('ruler',true);showSvg('compass',false);compassActive=false;$('abPanel').hidden=false;$('abForm').hidden=false;$('abInput').value='';$('abMessage').textContent='';if(!abMeasured.has(key)){abPhase='measure';$('task').textContent=abLevel===1?'Miss den markierten Winkel.':`Miss den Winkel bei ${key.toUpperCase()}.`;$('abLabel').textContent='Winkelgröße:';$('abHint').textContent='Lege die Grundlinie an einen Schenkel und den Nullpunkt in den Scheitelpunkt.'}else if(!abHalved.has(key)){abPhase='mark';$('abForm').hidden=true;$('abConfirmMark').hidden=false;tool={...abMeasurePoses.get(key)};drawTool();$('task').textContent=`Markiere einen Punkt bei ${abAngle(key)/2}°.`;$('abHint').textContent=`Tippe auf die Skala oder die schräge Kante. Halte den Punkt gedrückt und ziehe ihn, bis die Anzeige stimmt. Wähle dann „Punkt übernehmen“.`}else{abPhase='draw';$('abForm').hidden=true;$('task').textContent=abLevel===1?'Zeichne die Winkelhalbierende ein.':`Zeichne die Winkelhalbierende bei ${key.toUpperCase()} ein.`;$('abHint').textContent=`Ziehe vom Scheitelpunkt bis zum markierten Punkt. Die Linie wird durch den Punkt verlängert. Du kannst den Punkt auch noch verschieben.`}return}if(abLevel===3)beginIncircle();else finishABRound()}
 function checkAB(){if(mode!=='ab'||exam.active||stage!=='pbPoint'||!['measure','half'].includes(abPhase))return;const raw=$('abInput').value.trim(),value=Number(raw),wanted=abPhase==='measure'?abAngle(target):abAngle(target)/2;if(!/^\d+$/.test(raw)){$('abMessage').textContent='Gib eine ganze Gradzahl ein.';return}if(Math.abs(value-wanted)>1){$('abMessage').textContent=abPhase==='measure'?'Das stimmt noch nicht. Beginne am angelegten Schenkel bei 0° und lies die passende Skala.':'Das ist noch nicht die Hälfte. Teile die Winkelgröße durch 2.';return}if(!abMeasurementReady(target)){$('abMessage').textContent='Lege zuerst den Nullpunkt in den Scheitelpunkt und die Grundlinie auf einen Schenkel.';return}abMeasurePoses.set(target,abExactPose(target));abMeasured.add(target);updateABTask()}
@@ -873,12 +891,12 @@ function drawTask(){
 }
 function drawLimit(level){return [0,90,180,360][level]}
 function angleDrawTasks(kind,level){
- if(kind==='exam')return [42,128,238].map((value,index)=>({value,level:index+1,construct:true}));
+ if(kind==='exam')return [42,128,238].map((value,index)=>({value:variedAngle(value,'drawExam'+index),level:index+1,construct:true}));
  if(kind==='tutor')return [{value:60,level:1,construct:true}];
  const estimates=level===3?[angleTaskSets[3][0],angleTaskSets[3][1],angleTaskSets[3][3]]:angleTaskSets[level].slice(0,3);
  const constructions={1:[81,24],2:[156,112],3:[204,312]};
- return [...estimates.map(({value})=>({value,level,construct:false})),
-  ...constructions[level].map(value=>({value,level,construct:true}))];
+ return [...estimates.map(({value},i)=>({value:variedAngle(value,'drawEstimate'+level+':'+i),level,construct:false})),
+  ...constructions[level].map((value,i)=>({value:variedAngle(value,'drawConstruct'+level+':'+i),level,construct:true}))];
 }
 function startDrawAngle(kind,level=1){
  const key=kind==='exam'?'drawAngleExam':'drawAngle'+level;
@@ -897,10 +915,14 @@ function resetDrawAngleTask(){
  drawSession.answer=null;
  drawSession.checked=false;
  drawSession.helped=false;
- drawSession.phase=task.construct?'mark':'estimate';
+ drawSession.phase=task.construct?'align':'estimate';
+ const side=task.value>180?-1:1;
+ drawSession.ruler={x:212+nextVariant('drawToolX',54),y:drawCenter.y+side*53,angle:side*(18+nextVariant('drawToolAngle',18))};
  drawSession.mark=null;
  drawSession.arc=0;
  drawSession.arcDone=false;
+ drawSession.markDrag=false;
+ drawSession.drag=null;
  drawBoard.setAttribute('aria-valuemax',String(limit));
  drawBoard.setAttribute('viewBox',full?'0 0 600 500':limit===90?'240 15 330 320':'30 10 540 325');
  $('drawAngleTask').textContent=(task.construct?'Zeichne ':'Stelle ungefähr ')+task.value+'°'+(task.construct?'.':' ein.');
@@ -972,7 +994,7 @@ function moveDrawRay(event){
 }
 drawBoard.addEventListener('pointerdown',event=>{
  if(!drawSession||drawSession.checked||drawPointer!==null||event.button!==0)return;
- if(drawTask().construct&&!beginConstruction(drawEventPoint(event)))return;
+ if(drawTask().construct&&!beginConstruction(drawEventPoint(event),event.target))return;
  drawPointer=event.pointerId;
  drawBoard.setPointerCapture(event.pointerId);
  if(!drawTask().construct)moveDrawRay(event);
@@ -991,7 +1013,7 @@ drawBoard.addEventListener('pointerup',event=>{
 drawBoard.addEventListener('pointercancel',event=>{
  if(event.pointerId===drawPointer){
   drawPointer=null;
-  if(drawSession&&drawTask().construct)showConstruction();
+  if(drawSession&&drawTask().construct){drawSession.markDrag=false;drawSession.drag=null;showConstruction()}
  }
 });
 drawBoard.addEventListener('keydown',event=>{
@@ -1075,19 +1097,24 @@ function constructionTool(reading=null){
  const value=reflex&&reading!==null?360-reading:reading;
  // Flip a second copy of the horizontal scale vertically for reflex angles.
  const ruler=exTool(drawCenter,0,240,'angle',value===null?null:{inner:false,value});
- return reflex ? `<g transform="translate(0 ${2*drawCenter.y}) scale(1 -1)">${ruler}</g>`.replace(/<text x="([^"]+)" y="([^"]+)" /g,'<text transform="translate(0 $2) scale(1 -1) translate(0 -$2)" x="$1" y="$2" ') : ruler;
+ const face=reflex ? `<g transform="translate(0 ${2*drawCenter.y}) scale(1 -1)">${ruler}</g>`.replace(/<text x="([^"]+)" y="([^"]+)" /g,'<text transform="translate(0 $2) scale(1 -1) translate(0 -$2)" x="$1" y="$2" ') : ruler;
+ const {ruler:pose,phase}=drawSession;
+ const handleY=drawCenter.y+(reflex?200:-200);
+ const handle=phase==='align'?`<circle data-draw-rotate="true" cx="${drawCenter.x}" cy="${handleY}" r="16" fill="#147c75"/><text x="${drawCenter.x}" y="${handleY}" text-anchor="middle" dominant-baseline="central" fill="white" font-size="21" pointer-events="none">↻</text>`:'';
+ return `<g transform="translate(${pose.x-drawCenter.x} ${pose.y-drawCenter.y}) rotate(${pose.angle} ${drawCenter.x} ${drawCenter.y})">${face}${handle}</g>`;
 }
 function showConstruction(){
  const {phase,mark,answer,arc,arcDone}=drawSession;
- $('drawAngleScale').innerHTML=(phase==='mark'?constructionTool():'')+
+ $('drawAngleScale').innerHTML=(['align','mark','ray'].includes(phase)?constructionTool(mark):'')+
   constructionLine(0,drawRadius+8,'#24434b')+`<circle cx="${drawCenter.x}" cy="${drawCenter.y}" r="5" fill="#24434b"/>`;
  const rulerMark=mark===null?'':constructionDot(mark,139.2,'#147c75');
  const startArc=phase==='arc'&&!arcDone?constructionDot(0,constructionRadius,'#e18d18'):'';
  $('drawAngleRay').innerHTML=rulerMark+(answer===null?'':constructionLine(answer,drawRadius,'#147c75'))+constructionArc(arc)+startArc;
  $('drawAngleSubmit').hidden=!arcDone;
  $('drawAngleSubmit').disabled=!arcDone;
- if(phase==='mark'){
-  setDrawFeedback(drawTask().value>180&&drawSession.kind!=='exam'?'Setze die Markierung bei '+(360-drawTask().value)+'° auf der unteren Skala.':'Tippe auf die passende Gradzahl am Geodreieck.');
+ if(phase==='align')setDrawFeedback('Ziehe den Nullpunkt auf den Scheitelpunkt. Drehe das Geodreieck am grünen Griff ↻.');
+ else if(phase==='mark'){
+  setDrawFeedback(drawTask().value>180&&drawSession.kind!=='exam'?'Setze die Markierung bei '+(360-drawTask().value)+'° auf der unteren Skala.':'Tippe auf Skala oder Kante. Den grünen Punkt kannst du verschieben.');
  }else if(phase==='ray')setDrawFeedback('Ziehe vom Scheitelpunkt durch den grünen Punkt.');
  else if(!arcDone)setDrawFeedback('Ziehe vom orangefarbenen Punkt den Winkelbogen bis zum zweiten Schenkel.');
  else setDrawFeedback(' ');
@@ -1097,10 +1124,25 @@ function constructionBearing(p){
 }
 function angularStep(from,to){return (to-from+540)%360-180}
 function constructionDistance(p){return Math.hypot(p.x-drawCenter.x,p.y-drawCenter.y)}
-function beginConstruction(p){
+function beginConstruction(p,element){
  cancelAnimationFrame(drawFrame);
  const session=drawSession,radius=constructionDistance(p);
- if(session.phase==='mark')return true;
+ if(session.phase==='align'){
+  const pose=session.ruler,offset=sub(p,pose);
+  const a=-pose.angle*Math.PI/180;
+  const x=offset.x*Math.cos(a)-offset.y*Math.sin(a),y=offset.x*Math.sin(a)+offset.y*Math.cos(a);
+  const depth=drawTask().value>180?y:-y;
+  const rotate=Boolean(element?.closest('[data-draw-rotate]'));
+  if(!rotate&&(depth< -20||depth>254||Math.abs(x)>265-depth))return false;
+  session.drag={start:p,pose:{...pose},rotate};
+  return true;
+ }
+ if(session.phase==='mark'||session.phase==='ray'&&dist(p,drawPoint(session.mark,139.2))<20&&radius>70){
+  if(session.phase==='mark'&&!isConstructionMarkHit(p))return false;
+  session.markDrag=true;
+  setConstructionMark(p);
+  return true;
+ }
  if(session.phase==='ray')return radius<=32;
  if(Math.abs(radius-constructionRadius)>34||Math.abs(angularStep(0,constructionBearing(p)))>23){
   setDrawFeedback('Beginne am orangefarbenen Punkt.','wrong');
@@ -1112,9 +1154,36 @@ function beginConstruction(p){
  showConstruction();
  return true;
 }
+function isConstructionMarkHit(p){
+ const offset=sub(p,drawCenter),depth=drawTask().value>180?offset.y:-offset.y;
+ const onRim=depth>=-14&&Math.abs(Math.abs(offset.x)+depth-240)<=28;
+ return depth>=-14&&(onRim||Math.abs(constructionDistance(p)-139.2)<=37);
+}
+function setConstructionMark(p){
+ const bearing=constructionBearing(p);
+ const reflex=drawTask().value>180;
+ const limit=reflex?360:180;
+ const start=reflex?180:0;
+ const angle=bearing>=start&&bearing<=limit?bearing:
+  Math.abs(angularStep(start,bearing))<Math.abs(angularStep(limit,bearing))?start:limit;
+ drawSession.mark=Math.round(angle);
+ drawSession.phase='ray';
+ showConstruction();
+}
 function moveConstruction(p){
  const session=drawSession,radius=constructionDistance(p);
- if(session.phase==='ray'){
+ if(session.phase==='align'){
+  const {start,pose,rotate}=session.drag;
+  if(rotate){
+   const initial=Math.atan2(start.y-pose.y,start.x-pose.x),current=Math.atan2(p.y-pose.y,p.x-pose.x);
+   session.ruler.angle=((pose.angle+(current-initial)*180/Math.PI+540)%360)-180;
+  }else{
+   session.ruler.x=Math.max(48,Math.min(552,pose.x+p.x-start.x));
+   session.ruler.y=Math.max(65,Math.min(435,pose.y+p.y-start.y));
+  }
+  showConstruction();
+ }else if(session.markDrag)setConstructionMark(p);
+ else if(session.phase==='ray'){
   $('drawAngleRay').innerHTML=constructionDot(session.mark,139.2,'#147c75')+
    (radius>=8?constructionLine(constructionBearing(p),Math.min(radius,drawRadius),'#147c75',true):'');
  }else if(session.phase==='arc'&&Math.abs(radius-constructionRadius)<=40){
@@ -1126,14 +1195,20 @@ function moveConstruction(p){
 }
 function endConstruction(p){
  const session=drawSession,radius=constructionDistance(p),bearing=constructionBearing(p);
- if(session.phase==='mark'){
-  const reflex=drawTask().value>180;
-  if(Math.abs(radius-139.2)>70||reflex!==(bearing>180)){
-   showConstruction();
-   return;
+ if(session.phase==='align'){
+  moveConstruction(p);
+  session.drag=null;
+  if(dist(session.ruler,drawCenter)<=29){
+   session.ruler.x=drawCenter.x;
+   session.ruler.y=drawCenter.y;
+   if(Math.abs(session.ruler.angle)<=10){
+    session.ruler.angle=0;
+    session.phase='mark';
+   }
   }
-  session.mark=Math.round(bearing);
-  session.phase='ray';
+ }else if(session.markDrag){
+  setConstructionMark(p);
+  session.markDrag=false;
  }else if(session.phase==='ray'){
   if(radius<111||Math.abs(angularStep(session.mark,bearing))>12){
    showConstruction();
@@ -1158,21 +1233,31 @@ function endConstruction(p){
 }
 function demonstrateConstruction(){
  const session=drawSession,goal=drawTask().value;
- const started=performance.now();
+ const started=performance.now(),initial={...session.ruler};
  showConstruction();
  function animate(time){
   if(drawSession!==session)return;
   const seconds=(time-started)/1000;
-  if(seconds<1.6){
+  if(seconds<1.2){
+   const fraction=Math.min(1,seconds/1.1);
+   session.ruler={...exMix(initial,drawCenter,fraction),angle:initial.angle*(1-fraction)};
+   $('drawAngleScale').innerHTML=constructionTool()+constructionLine(0,drawRadius+8,'#24434b');
+   setDrawFeedback('Lege den Nullpunkt auf den Scheitelpunkt und die Grundlinie auf den Schenkel.');
+  }else if(session.kind!=='tutor'){
+   if(session.phase==='align')session.phase='mark';
+   showConstruction();
+   return;
+  }else if(seconds<2.8){
+   session.phase='mark';
    $('drawAngleScale').innerHTML=constructionTool(goal)+constructionLine(0,drawRadius+8,'#24434b');
    $('drawAngleRay').innerHTML=constructionDot(goal,139.2,'#147c75');
    setDrawFeedback(goal>180?'Miss auf der unteren Skala '+(360-goal)+'° ab.':'Markiere '+goal+'° am Geodreieck.');
-  }else if(seconds<3.0){
+  }else if(seconds<4.2){
    $('drawAngleScale').innerHTML=constructionLine(0,drawRadius+8,'#24434b');
-   $('drawAngleRay').innerHTML=constructionDot(goal,139.2,'#147c75')+constructionLine(goal,drawRadius*Math.min(1,(seconds-1.6)/1.1),'#147c75');
+   $('drawAngleRay').innerHTML=constructionDot(goal,139.2,'#147c75')+constructionLine(goal,drawRadius*Math.min(1,(seconds-2.8)/1.1),'#147c75');
    setDrawFeedback('Ziehe vom Scheitelpunkt durch die Markierung.');
-  }else if(seconds<5.4){
-   $('drawAngleRay').innerHTML=constructionLine(goal,drawRadius,'#147c75')+constructionArc(goal*Math.min(1,(seconds-3)/1.7));
+  }else if(seconds<6.6){
+   $('drawAngleRay').innerHTML=constructionLine(goal,drawRadius,'#147c75')+constructionArc(goal*Math.min(1,(seconds-4.2)/1.7));
    setDrawFeedback('Ziehe den Winkelbogen vom ersten bis zum zweiten Schenkel.');
   }else{showConstruction();return}
   drawFrame=requestAnimationFrame(animate);
