@@ -342,10 +342,10 @@ function drawAngleScale(radius){
 }
 function angleReadingScale(){return (mode==='freeMeasure'?freeMeasureCycle-1:angleIndex)%2===1?'inner':'outer'}
 function resetAngleTool(){angleSnapArm=null;tool={x:490,y:angleReadingScale()==='inner'?70:430,angle:angleReadingScale()==='inner'?172:-8};drawTool();$('angleReadingCue').replaceChildren();$('angleReadingCue').removeAttribute('data-reading');$('angleHint').textContent=''}
-function chooseAngleRange(category){
+function chooseAngleRange(category,fromAnswer=false){
  if(stage!=='angleRange')return;
  if(category!==angleCategory(angleTasks[angleIndex].value)){$('angleMessage').textContent='Dieser Bereich passt nicht. '+angleReason(angleTasks[angleIndex].value);$('angleMessage').className='angle-message wrong';return}
- stage='angleMeasure';angleGuess=category;$('angleEstimate').textContent=`Deine Schätzung: ${['0° bis 90°','90° bis 180°','180° bis 360°'][category]}`;$('angleRange').hidden=true;$('angleForm').hidden=false;$('angleMessage').textContent='';$('angleMessage').className='angle-message';showSvg('ruler',true);$('help').disabled=false;if(!exam.active)praise();
+ stage='angleMeasure';angleGuess=category;$('angleEstimate').textContent=`Deine Schätzung: ${['0° bis 90°','90° bis 180°','180° bis 360°'][category]}`;$('angleRange').hidden=true;$('angleForm').hidden=false;$('angleMessage').textContent='';$('angleMessage').className='angle-message';showSvg('ruler',true);$('help').disabled=false;if(fromAnswer&&!exam.active)praise();
 }
 function checkAngle(){
  if(exam.active)return;
@@ -396,7 +396,7 @@ async function demonstrateAngle(){
  await pause(2200);if(run!==successRun)return;stage='angleMeasure';unlockInput();
 }
 $('topicAngles').onclick=showAngleLevels;$('topicHeights').onclick=()=>goHome();$('heightTopics').onclick=goTopics;
-document.querySelectorAll('[data-range]').forEach(button=>button.onclick=()=>chooseAngleRange(Number(button.dataset.range)));
+document.querySelectorAll('[data-range]').forEach(button=>button.onclick=()=>chooseAngleRange(Number(button.dataset.range),true));
 $('angleForm').onsubmit=e=>{e.preventDefault();checkAngle()};
 
 const angleKinds=[
