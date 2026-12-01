@@ -872,9 +872,10 @@ function drawTask(){
 }
 function drawLimit(level){return [0,90,180,360][level]}
 function angleDrawTasks(kind,level){
- if(kind==='exam')return [{value:42,level:1},{value:128,level:2},{value:238,level:3}];
- if(kind==='tutor')return [{value:60,level:1}];
- return angleTaskSets[level].slice(0,5).map(({value})=>({value,level}));
+ if(kind==='exam')return [42,128,238].map((value,index)=>({value,level:index+1,construct:true}));
+ if(kind==='tutor')return [{value:60,level:1,construct:true}];
+ const tasks=level===3?[angleTaskSets[3][1],angleTaskSets[3][3],angleTaskSets[3][4],angleTaskSets[3][5]]:angleTaskSets[level].slice(0,4);
+ return tasks.map(({value},index)=>({value,level,construct:index>=2}));
 }
 function startDrawAngle(kind,level=1){
  const key=kind==='exam'?'drawAngleExam':'drawAngle'+level;
@@ -893,15 +894,26 @@ function resetDrawAngleTask(){
  drawSession.answer=null;
  drawSession.checked=false;
  drawSession.helped=false;
+ drawSession.phase=task.construct?'mark':'estimate';
+ drawSession.mark=null;
+ drawSession.arc=0;
+ drawSession.arcDone=false;
  drawBoard.setAttribute('aria-valuemax',String(limit));
  drawBoard.setAttribute('viewBox',full?'0 0 600 500':limit===90?'240 15 330 320':'30 10 540 325');
- $('drawAngleTask').textContent='Zeichne einen Winkel von '+task.value+'°.';
+ $('drawAngleTask').textContent=(task.construct?'Zeichne ':'Stelle ungefähr ')+task.value+'°'+(task.construct?'.':' ein.');
  $('drawAngleProgress').textContent=kind==='tutor'?'Nachhilfe':(kind==='exam'?'Prüfungsmodus · ':'')+(index+1)+' / '+sessionTasks.length;
  $('drawAngleHelp').hidden=kind==='exam';
  $('drawAngleSubmit').hidden=false;
  $('drawAngleSubmit').textContent=kind==='exam'?'Abgeben':'Prüfen';
  $('drawAngleNext').hidden=true;
  setDrawFeedback('Tippe auf die Skala oder ziehe den Schenkel.');
+ if(task.construct){
+  drawBoard.setAttribute('viewBox','5 20 590 460');
+  $('drawAngleSubmit').disabled=true;
+  $('drawAngleSubmit').hidden=true;
+  showConstruction();
+  return;
+ }
  const first=drawPoint(0,drawRadius),last=drawPoint(limit,drawRadius),vertex=drawCenter;
  let markup=full
   ?`<circle cx="${vertex.x}" cy="${vertex.y}" r="${drawRadius}" fill="#f2f8f6" stroke="#92b6ae"/>`
@@ -947,32 +959,40 @@ function drawAngleAt(x,y,limit){
  if(bearing<=limit)return Math.round(bearing);
  return bearing-limit<360-bearing?limit:0;
 }
+function drawEventPoint(event){
+ return new DOMPoint(event.clientX,event.clientY).matrixTransform(drawBoard.getScreenCTM().inverse());
+}
 function moveDrawRay(event){
- const matrix=drawBoard.getScreenCTM();
- if(!matrix)return;
- const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+ const p=drawEventPoint(event);
  const angle=drawAngleAt(p.x-drawCenter.x,p.y-drawCenter.y,drawLimit(drawTask().level));
  if(angle!==null)selectDrawAngle(angle);
 }
 drawBoard.addEventListener('pointerdown',event=>{
  if(!drawSession||drawSession.checked||drawPointer!==null||event.button!==0)return;
+ if(drawTask().construct&&!beginConstruction(drawEventPoint(event)))return;
  drawPointer=event.pointerId;
  drawBoard.setPointerCapture(event.pointerId);
- moveDrawRay(event);
+ if(!drawTask().construct)moveDrawRay(event);
 });
 drawBoard.addEventListener('pointermove',event=>{
- if(event.pointerId===drawPointer)moveDrawRay(event);
+ if(event.pointerId!==drawPointer)return;
+ if(drawTask().construct)moveConstruction(drawEventPoint(event));
+ else moveDrawRay(event);
 });
 drawBoard.addEventListener('pointerup',event=>{
  if(event.pointerId!==drawPointer)return;
- moveDrawRay(event);
  drawPointer=null;
+ if(drawTask().construct)endConstruction(drawEventPoint(event));
+ else moveDrawRay(event);
 });
 drawBoard.addEventListener('pointercancel',event=>{
- if(event.pointerId===drawPointer)drawPointer=null;
+ if(event.pointerId===drawPointer){
+  drawPointer=null;
+  if(drawSession&&drawTask().construct)showConstruction();
+ }
 });
 drawBoard.addEventListener('keydown',event=>{
- if(!drawSession||drawSession.checked)return;
+ if(!drawSession||drawSession.checked||drawTask().construct)return;
  const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[event.key];
  if(!delta)return;
  event.preventDefault();
@@ -983,6 +1003,7 @@ function demonstrateDrawAngle(){
  cancelAnimationFrame(drawFrame);
  const session=drawSession,goal=drawTask().value;
  session.helped=session.kind==='practice';
+ if(drawTask().construct){demonstrateConstruction();return}
  const started=performance.now();
  setDrawFeedback('So sieht ein Winkel von '+goal+'° aus. Probiere es selbst!');
  session.answer=null;
@@ -997,8 +1018,20 @@ function demonstrateDrawAngle(){
 }
 function checkDrawAngle(){
  if(!drawSession||drawSession.checked||drawSession.answer===null)return;
- const error=Math.abs(drawSession.answer-drawTask().value);
- if(error>2){
+ const task=drawTask();
+ const error=Math.abs(drawSession.answer-task.value),tolerance=task.construct?2:5;
+ if(task.construct&&(drawSession.phase!=='arc'||!drawSession.arcDone))return;
+ if(error>tolerance){
+  if(task.construct){
+   drawSession.phase='mark';
+   drawSession.mark=null;
+   drawSession.answer=null;
+   drawSession.arc=0;
+   drawSession.arcDone=false;
+   showConstruction();
+   setDrawFeedback('Der Winkel stimmt noch nicht. Setze die Markierung neu.','wrong');
+   return;
+  }
   setDrawFeedback(error<=5?'Fast richtig. Verschiebe den Schenkel ein kleines Stück.':'Der Winkel stimmt noch nicht. Schau auf die Skala.','wrong');
   return;
  }
@@ -1008,7 +1041,7 @@ function checkDrawAngle(){
   return;
  }
  drawSession.checked=true;
- setDrawFeedback('Richtig gezeichnet!','correct');
+ setDrawFeedback(task.construct?'Richtig gezeichnet!':'Gut eingeschätzt!','correct');
  $('drawAngleSubmit').hidden=true;
  const last=drawSession.index+1===drawSession.sessionTasks.length;
  $('drawAngleNext').textContent=last?'Zur Stufenauswahl':'Nächste Aufgabe';
@@ -1019,6 +1052,129 @@ function checkDrawAngle(){
   setDrawFeedback(completedSession.kind==='exam'?'Prüfung geschafft!':'Stufe geschafft!','correct');
   setTimeout(()=>{if(drawSession===completedSession)showDrawAngleLevels()},1700);
  }
+}
+const constructionRadius=72;
+function constructionLine(angle,radius,color,dashed=false){
+ const p=drawPoint(angle,radius);
+ return `<line x1="${drawCenter.x}" y1="${drawCenter.y}" x2="${p.x}" y2="${p.y}" stroke="${color}" stroke-width="3" stroke-linecap="round" ${dashed?'stroke-dasharray="6 4"':''}/>`;
+}
+function constructionDot(angle,radius,color){
+ const p=drawPoint(angle,radius);
+ return `<circle cx="${p.x}" cy="${p.y}" r="6" fill="${color}" stroke="white" stroke-width="1.5"/>`;
+}
+function constructionArc(angle){
+ if(angle<=0)return '';
+ const a=drawPoint(0,constructionRadius),b=drawPoint(angle,constructionRadius);
+ return `<path d="M${a.x} ${a.y} A${constructionRadius} ${constructionRadius} 0 ${angle>180?1:0} 0 ${b.x} ${b.y}" fill="none" stroke="#147c75" stroke-width="4" stroke-linecap="round"/>`;
+}
+function constructionTool(reading=null){
+ const reflex=drawTask().value>180;
+ const value=reflex&&reading!==null?360-reading:reading;
+ // Flip a second copy of the horizontal scale vertically for reflex angles.
+ const ruler=exTool(drawCenter,0,240,'angle',value===null?null:{inner:false,value});
+ return reflex ? `<g transform="translate(0 ${2*drawCenter.y}) scale(1 -1)">${ruler}</g>`.replace(/<text x="([^"]+)" y="([^"]+)" /g,'<text transform="translate(0 $2) scale(1 -1) translate(0 -$2)" x="$1" y="$2" ') : ruler;
+}
+function showConstruction(){
+ const {phase,mark,answer,arc,arcDone}=drawSession;
+ $('drawAngleScale').innerHTML=(phase==='mark'?constructionTool():'')+
+  constructionLine(0,drawRadius+8,'#24434b')+`<circle cx="${drawCenter.x}" cy="${drawCenter.y}" r="5" fill="#24434b"/>`;
+ const rulerMark=mark===null?'':constructionDot(mark,139.2,'#147c75');
+ const startArc=phase==='arc'&&!arcDone?constructionDot(0,constructionRadius,'#e18d18'):'';
+ $('drawAngleRay').innerHTML=rulerMark+(answer===null?'':constructionLine(answer,drawRadius,'#147c75'))+constructionArc(arc)+startArc;
+ $('drawAngleSubmit').hidden=!arcDone;
+ $('drawAngleSubmit').disabled=!arcDone;
+ if(phase==='mark'){
+  setDrawFeedback(drawTask().value>180&&drawSession.kind!=='exam'?'Setze die Markierung bei '+(360-drawTask().value)+'° auf der unteren Skala.':'Tippe auf die passende Gradzahl am Geodreieck.');
+ }else if(phase==='ray')setDrawFeedback('Ziehe vom Scheitelpunkt durch den grünen Punkt.');
+ else if(!arcDone)setDrawFeedback('Ziehe vom orangefarbenen Punkt den Winkelbogen bis zum zweiten Schenkel.');
+ else setDrawFeedback(' ');
+}
+function constructionBearing(p){
+ return (Math.atan2(drawCenter.y-p.y,p.x-drawCenter.x)*180/Math.PI+360)%360;
+}
+function angularStep(from,to){return (to-from+540)%360-180}
+function constructionDistance(p){return Math.hypot(p.x-drawCenter.x,p.y-drawCenter.y)}
+function beginConstruction(p){
+ cancelAnimationFrame(drawFrame);
+ const session=drawSession,radius=constructionDistance(p);
+ if(session.phase==='mark')return true;
+ if(session.phase==='ray')return radius<=32;
+ if(Math.abs(radius-constructionRadius)>34||Math.abs(angularStep(0,constructionBearing(p)))>23){
+  setDrawFeedback('Beginne am orangefarbenen Punkt.','wrong');
+  return false;
+ }
+ session.arc=0;
+ session.arcDone=false;
+ session.lastBearing=constructionBearing(p);
+ showConstruction();
+ return true;
+}
+function moveConstruction(p){
+ const session=drawSession,radius=constructionDistance(p);
+ if(session.phase==='ray'){
+  $('drawAngleRay').innerHTML=constructionDot(session.mark,139.2,'#147c75')+
+   (radius>=8?constructionLine(constructionBearing(p),Math.min(radius,drawRadius),'#147c75',true):'');
+ }else if(session.phase==='arc'&&Math.abs(radius-constructionRadius)<=40){
+  const bearing=constructionBearing(p),delta=angularStep(session.lastBearing,bearing);
+  session.lastBearing=bearing;
+  session.arc=Math.max(0,Math.min(359.99,session.arc+delta));
+  $('drawAngleRay').innerHTML=constructionLine(session.answer,drawRadius,'#147c75')+constructionArc(session.arc);
+ }
+}
+function endConstruction(p){
+ const session=drawSession,radius=constructionDistance(p),bearing=constructionBearing(p);
+ if(session.phase==='mark'){
+  const reflex=drawTask().value>180;
+  if(Math.abs(radius-139.2)>70||reflex!==(bearing>180)){
+   showConstruction();
+   return;
+  }
+  session.mark=Math.round(bearing);
+  session.phase='ray';
+ }else if(session.phase==='ray'){
+  if(radius<111||Math.abs(angularStep(session.mark,bearing))>12){
+   showConstruction();
+   setDrawFeedback('Ziehe vom Scheitelpunkt bis zum grünen Punkt.','wrong');
+   return;
+  }
+  session.answer=session.mark;
+  session.phase='arc';
+ }else{
+  moveConstruction(p);
+  const reach=angularStep(bearing,session.answer);
+  if(Math.abs(session.arc-session.answer)>24||Math.abs(reach)>22||Math.abs(radius-constructionRadius)>40){
+   session.arc=0;
+   showConstruction();
+   setDrawFeedback('Ziehe den Bogen vom orangefarbenen Punkt bis zum zweiten Schenkel.','wrong');
+   return;
+  }
+  session.arc=session.answer;
+  session.arcDone=true;
+ }
+ showConstruction();
+}
+function demonstrateConstruction(){
+ const session=drawSession,goal=drawTask().value;
+ const started=performance.now();
+ showConstruction();
+ function animate(time){
+  if(drawSession!==session)return;
+  const seconds=(time-started)/1000;
+  if(seconds<1.6){
+   $('drawAngleScale').innerHTML=constructionTool(goal)+constructionLine(0,drawRadius+8,'#24434b');
+   $('drawAngleRay').innerHTML=constructionDot(goal,139.2,'#147c75');
+   setDrawFeedback(goal>180?'Miss auf der unteren Skala '+(360-goal)+'° ab.':'Markiere '+goal+'° am Geodreieck.');
+  }else if(seconds<3.0){
+   $('drawAngleScale').innerHTML=constructionLine(0,drawRadius+8,'#24434b');
+   $('drawAngleRay').innerHTML=constructionDot(goal,139.2,'#147c75')+constructionLine(goal,drawRadius*Math.min(1,(seconds-1.6)/1.1),'#147c75');
+   setDrawFeedback('Ziehe vom Scheitelpunkt durch die Markierung.');
+  }else if(seconds<5.4){
+   $('drawAngleRay').innerHTML=constructionLine(goal,drawRadius,'#147c75')+constructionArc(goal*Math.min(1,(seconds-3)/1.7));
+   setDrawFeedback('Ziehe den Winkelbogen vom ersten bis zum zweiten Schenkel.');
+  }else{showConstruction();return}
+  drawFrame=requestAnimationFrame(animate);
+ }
+ drawFrame=requestAnimationFrame(animate);
 }
 $('topicDrawAngles').onclick=showDrawAngleLevels;
 $('drawAngleTopics').onclick=goTopics;
