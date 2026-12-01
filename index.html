@@ -38,8 +38,51 @@ main[data-exam="true"][data-mode]{--answer-space:174px}#examPanel{grid-row:3;hei
 #abConfirmMark{margin:4px auto;font-size:14px}
 .ab-adjustable{cursor:grab;stroke:white;stroke-width:1.5}
 .ab-adjustable:active{cursor:grabbing}
+#drawAngleExercise{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;background:#f8fbfa;color:#203e47}
+.draw-angle-header{padding:10px clamp(12px,3vw,30px);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.draw-angle-header span,.draw-angle-header button{font-size:clamp(12px,2.4vw,16px)}
+.draw-angle-task{text-align:center;margin:0;padding:4px 12px;font-size:clamp(21px,4vw,36px);color:#145c55}
+.draw-angle-board{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#drawAngleCanvas{width:min(100%,800px);margin:auto;cursor:crosshair}
+#drawAngleCanvas:focus-visible{outline:2px solid #147c75;outline-offset:-3px}
+.draw-angle-footer{text-align:center;padding:0 12px max(12px,env(safe-area-inset-bottom))}
+#drawAngleFeedback{margin:0 0 8px;min-height:1.4em;font-size:clamp(14px,2.5vw,17px)}
+#drawAngleFeedback[data-result="correct"]{color:#17643e;font-weight:700}
+#drawAngleFeedback[data-result="wrong"]{color:#a52d41}
+.draw-angle-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 </style></head><body>
-<section class="menu" id="topics" aria-labelledby="topicsTitle"><h1 class="topic-title" id="topicsTitle">Geometrie</h1><div class="topic-buttons"><button id="topicGuess">Winkel schätzen</button><button id="topicAngles">Winkel messen</button><button id="topicTriangleTypes">Dreiecksarten</button><button id="topicHeights">Höhen im Dreieck</button><button id="topicBisectors">Mittelsenkrechte</button><button id="topicMedians">Seitenhalbierende</button><button id="topicAB">Winkelhalbierende</button></div><button id="resetProgress" class="progress-reset">Fortschritt zurücksetzen</button></section>
+<section class="menu" id="drawAngleLevels" hidden>
+<button class="topic-back" id="drawAngleTopics">Zurück zur Themenauswahl</button>
+<h1>Winkel zeichnen</h1>
+<div class="levels">
+<button class="level" id="drawAngleLevel1"><strong>Stufe 1</strong><span>Spitze Winkel</span></button>
+<button class="level" id="drawAngleLevel2"><strong>Stufe 2</strong><span>Winkel bis 180°</span></button>
+<button class="level" id="drawAngleLevel3"><strong>Stufe 3</strong><span>Auch Winkel über 180°</span></button>
+<button class="level exam-level" id="drawAngleExam"><strong>Prüfungsmodus</strong></button>
+</div>
+<button class="explain-button" id="drawAngleTutor">Nachhilfe</button>
+</section>
+<section id="drawAngleExercise" hidden aria-labelledby="drawAngleTask">
+<header class="draw-angle-header">
+<button id="drawAngleBack">Zur Stufenauswahl</button><span id="drawAngleProgress"></span>
+</header>
+<div class="draw-angle-board">
+<h1 class="draw-angle-task" id="drawAngleTask"></h1>
+<svg id="drawAngleCanvas" viewBox="0 0 600 500" tabindex="0" role="slider" aria-label="Winkel mit Pfeiltasten einstellen" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0">
+<g id="drawAngleScale" aria-hidden="true"></g>
+<g id="drawAngleRay" aria-hidden="true"></g>
+</svg>
+</div>
+<footer class="draw-angle-footer">
+<p id="drawAngleFeedback" aria-live="polite"></p>
+<div class="draw-angle-actions">
+<button id="drawAngleHelp">Hilfe</button>
+<button class="primary" id="drawAngleSubmit" disabled>Prüfen</button>
+<button class="primary" id="drawAngleNext" hidden>Weiter</button>
+</div>
+</footer>
+</section>
+<section class="menu" id="topics" aria-labelledby="topicsTitle"><h1 class="topic-title" id="topicsTitle">Geometrie</h1><div class="topic-buttons"><button id="topicGuess">Winkel schätzen</button><button id="topicAngles">Winkel messen</button><button id="topicDrawAngles">Winkel zeichnen</button><button id="topicTriangleTypes">Dreiecksarten</button><button id="topicHeights">Höhen im Dreieck</button><button id="topicBisectors">Mittelsenkrechte</button><button id="topicMedians">Seitenhalbierende</button><button id="topicAB">Winkelhalbierende</button></div><button id="resetProgress" class="progress-reset">Fortschritt zurücksetzen</button></section>
 <section class="menu" id="menu" aria-labelledby="menuTitle" hidden><button class="topic-back" id="heightTopics">Zurück zur Themenauswahl</button><h1 id="menuTitle">Höhen im Dreieck<br>zeichnen</h1><svg id="menuDiagram" class="menu-diagram" viewBox="0 0 620 310" role="img" aria-label="Dreieck mit drei farbigen Seiten und ihren gleichfarbigen Höhen. Die gegenüberliegenden Eckpunkte haben jeweils dieselbe Farbe."></svg><div class="levels"><button class="level" id="level1" data-level="1"><strong>Stufe 1</strong></button><button class="level" id="level2" data-level="2"><strong>Stufe 2</strong></button><button class="level" id="level3" data-level="3"><strong>Stufe 3</strong></button><button class="level exam-level" id="heightExam"><strong>Prüfungsmodus</strong></button></div><p class="menu-message" id="menuMessage" aria-live="polite"></p><button class="explain-button" id="heightExplain">Nachhilfe</button></section>
 <main id="exercise" hidden><div class="topbar"><div class="toolbar-row"><button class="home-button" id="home">Zurück zur Auswahl</button><div class="tools"><button class="primary" id="guessHelp" hidden>Hilfe</button><button class="eraser" id="eraser" aria-label="Radiergummi" title="Radiergummi ein- oder ausschalten" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 8-9a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 9H8l-4-4a3 3 0 0 1 0-4Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8 9 9 9M12 21h9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button><button id="resetTool">Geodreieck zurücksetzen</button><button id="restart">Neu starten</button><label class="free-measure-controls" id="freeMeasureControls" hidden>Winkeltyp <select id="freeMeasureKind" aria-label="Winkeltyp auswählen"></select></label></div></div><section class="task" id="taskPanel"><h1 id="task">Zeichne die Höhe zur Seite c ein.</h1><button class="help" id="help">Hilfe</button><span class="angle-estimate" id="angleEstimate" hidden></span></section></div>
 <div class="board"><svg id="canvas" viewBox="0 0 1000 560" aria-label="Dreieck ABC mit beweglichem Geodreieck"><g id="finishedScene"><g id="angleDrawing" hidden></g><g id="sideExtensions"></g><g id="triangle"></g><g id="ruler" transform="translate(560 525) rotate(0)"><path id="rulerOutline" fill="#d7eaed" fill-opacity=".28" stroke="#6c949d" stroke-width="1.8"/><path id="rulerArc" fill="none" stroke="#f3c845" stroke-width="14" opacity=".72"/><path id="rulerMiddle" class="guide"/><g id="rulerNumbers" hidden></g><g id="baselineScale" hidden></g><g id="angleReadingCue"></g></g><g id="examHighlights"></g><g id="lines"></g><g id="altitudeExtensions"></g><g id="intersection"></g><g id="circumcircle"></g><g id="compass" hidden></g></g></svg></div>
@@ -78,6 +121,8 @@ function setLevelStatus(button,label,done){
  button.querySelector('strong').textContent=done?label+' ✓':label;
 }
 function updatePracticeLevelButtons(){
+ for(const level of [1,2,3])setLevelStatus($('drawAngleLevel'+level),'Stufe '+level,levelCompletions['drawAngle'+level]);
+ setLevelStatus($('drawAngleExam'),'Prüfungsmodus',levelCompletions.drawAngleExam);
  for(const level of [1,2,3])setLevelStatus($('angleLevel'+level),'Stufe '+level,levelCompletions['angle'+level]);
  if(stage==='categoryReturn')setLevelStatus($('categoryReturnStart'),'Stufe 1',levelCompletions[singleLevelTopic]);
 }
@@ -235,7 +280,7 @@ function renderMenuDiagram(){
  }
  $('menuDiagram').innerHTML=markup+labels.join('');
 }
-function goHome(message=''){$('abMenu').hidden=true;$('abFreeEntry').hidden=true;$('abPanel').hidden=true;$('incircleIntro').close();$('examPanel').hidden=true;$('exercise').removeAttribute('data-exam');resetExamFeedback();exam.active=false;updateExamButtons();$('restart').textContent='Neu starten';$('medianFreeEntry').hidden=true;$('explanation').hidden=true;$('circumIntro').close();$('categoryReturnMenu').hidden=true;successRun++;$('medianMenu').hidden=true;$('pbCircleContinue').hidden=true;$('pbMenu').hidden=true;$('pbDone').hidden=true;$('pbFreeEntry').hidden=true;stage='menu';activeLine?.el.remove();activeLine=null;pending=null;pointers.clear();gesture=null;$('feedback').close();$('confirmHome').close();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();unlockInput();$('exercise').hidden=true;$('topics').hidden=true;$('angleLevels').hidden=true;$('freeMeasureEntry').hidden=true;$('angleTypesHelp').close();$('anglePanel').hidden=true;$('guessPanel').hidden=true;$('menu').hidden=false;$('freeEntry').hidden=false;$('menuMessage').textContent=message;updateMenu()}
+function goHome(message=''){leaveDrawAngle();$('abMenu').hidden=true;$('abFreeEntry').hidden=true;$('abPanel').hidden=true;$('incircleIntro').close();$('examPanel').hidden=true;$('exercise').removeAttribute('data-exam');resetExamFeedback();exam.active=false;updateExamButtons();$('restart').textContent='Neu starten';$('medianFreeEntry').hidden=true;$('explanation').hidden=true;$('circumIntro').close();$('categoryReturnMenu').hidden=true;successRun++;$('medianMenu').hidden=true;$('pbCircleContinue').hidden=true;$('pbMenu').hidden=true;$('pbDone').hidden=true;$('pbFreeEntry').hidden=true;stage='menu';activeLine?.el.remove();activeLine=null;pending=null;pointers.clear();gesture=null;$('feedback').close();$('confirmHome').close();$('successFlash').classList.remove('show','grand');$('successFlash').textContent='';$('confetti').replaceChildren();unlockInput();$('exercise').hidden=true;$('topics').hidden=true;$('angleLevels').hidden=true;$('freeMeasureEntry').hidden=true;$('angleTypesHelp').close();$('anglePanel').hidden=true;$('guessPanel').hidden=true;$('menu').hidden=false;$('freeEntry').hidden=false;$('menuMessage').textContent=message;updateMenu()}
 function prepareMode(nextMode){$('abMenu').hidden=true;$('abFreeEntry').hidden=true;$('abPanel').hidden=true;$('examPanel').hidden=!exam.active;$('exercise').setAttribute('data-exam',exam.active?'true':'false');$('medianFreeEntry').hidden=true;$('categoryReturnMenu').hidden=true;mode=nextMode;$('angleForm').querySelector('button').hidden=exam.active;$('medianMenu').hidden=true;$('pbCircleContinue').hidden=true;$('resetTool').textContent='Geodreieck zurücksetzen';showSvg('compass',false);$('compassControls').hidden=true;$('circumcircle').replaceChildren();$('pbMenu').hidden=true;$('pbDone').hidden=true;$('pbFreeEntry').hidden=true;$('pbPanel').hidden=true;showSvg('baselineScale',false);$('angleLevels').hidden=true;$('freeMeasureEntry').hidden=true;$('freeMeasureControls').hidden=mode!=='freeMeasure';$('angleEstimate').hidden=mode!=='angle';showSvg('ruler',true);$('exercise').setAttribute('data-mode',mode);$('menu').hidden=true;$('topics').hidden=true;$('guessPanel').hidden=mode!=='guess';$('guessHelp').hidden=mode!=='guess';$('resetTool').hidden=mode==='guess';$('restart').hidden=mode==='guess';$('freeEntry').hidden=true;$('exercise').hidden=false;$('help').hidden=mode==='free'||mode==='guess';$('help').disabled=false;$('taskPanel').hidden=mode==='free';$('eraser').hidden=mode!=='free';$('anglePanel').hidden=mode!=='angle';showSvg('angleDrawing',mode==='angle'||mode==='guess');showSvg('rulerNumbers',mode==='angle');showSvg('triangle',mode!=='angle'&&mode!=='guess');$('angleReadingCue').replaceChildren()}
 function startLevel(level){if(completedLevels.includes(level))return;currentLevel=level;prepareMode('lesson');startRound(0)}
 function startFree(){currentLevel=1;prepareMode('free');startRound(0)}
@@ -798,6 +843,196 @@ async function helpABMark(){
  $('abMessage').textContent='So liegt der Punkt bei '+(abAngle(key)/2).toLocaleString('de-DE')+'°. Du kannst ihn verschieben oder übernehmen.';
 }
 
+const drawBoard=$('drawAngleCanvas');
+const drawCenter={x:300,y:250};
+const drawRadius=184;
+let drawSession=null,drawPointer=null,drawFrame=0;
+
+function leaveDrawAngle(){
+ cancelAnimationFrame(drawFrame);
+ drawPointer=null;
+ drawSession=null;
+ $('drawAngleLevels').hidden=true;
+ $('drawAngleExercise').hidden=true;
+}
+function showDrawAngleLevels(){
+ goTopics();
+ $('topics').hidden=true;
+ $('drawAngleLevels').hidden=false;
+ stage='drawAngleLevels';
+ updatePracticeLevelButtons();
+}
+function drawPoint(angle,radius){
+ const rad=angle*Math.PI/180;
+ return {x:drawCenter.x+radius*Math.cos(rad),y:drawCenter.y-radius*Math.sin(rad)};
+}
+function drawTask(){
+ const {sessionTasks,index}=drawSession;
+ return sessionTasks[index];
+}
+function drawLimit(level){return [0,90,180,360][level]}
+function angleDrawTasks(kind,level){
+ if(kind==='exam')return [{value:42,level:1},{value:128,level:2},{value:238,level:3}];
+ if(kind==='tutor')return [{value:60,level:1}];
+ return angleTaskSets[level].slice(0,5).map(({value})=>({value,level}));
+}
+function startDrawAngle(kind,level=1){
+ const key=kind==='exam'?'drawAngleExam':'drawAngle'+level;
+ if(kind!=='tutor'&&levelCompletions[key])return;
+ goTopics();
+ $('topics').hidden=true;
+ $('drawAngleExercise').hidden=false;
+ stage='drawAngleExercise';
+ drawSession={kind,key,sessionTasks:angleDrawTasks(kind,level),index:0};
+ resetDrawAngleTask();
+ if(kind==='tutor')demonstrateDrawAngle();
+}
+function resetDrawAngleTask(){
+ const task=drawTask(),limit=drawLimit(task.level),full=limit===360;
+ const {kind,index,sessionTasks}=drawSession;
+ drawSession.answer=null;
+ drawSession.checked=false;
+ drawSession.helped=false;
+ drawBoard.setAttribute('aria-valuemax',String(limit));
+ drawBoard.setAttribute('viewBox',full?'0 0 600 500':limit===90?'240 15 330 320':'30 10 540 325');
+ $('drawAngleTask').textContent='Zeichne einen Winkel von '+task.value+'°.';
+ $('drawAngleProgress').textContent=kind==='tutor'?'Nachhilfe':(kind==='exam'?'Prüfungsmodus · ':'')+(index+1)+' / '+sessionTasks.length;
+ $('drawAngleHelp').hidden=kind==='exam';
+ $('drawAngleSubmit').hidden=false;
+ $('drawAngleSubmit').textContent=kind==='exam'?'Abgeben':'Prüfen';
+ $('drawAngleNext').hidden=true;
+ setDrawFeedback('Tippe auf die Skala oder ziehe den Schenkel.');
+ const first=drawPoint(0,drawRadius),last=drawPoint(limit,drawRadius),vertex=drawCenter;
+ let markup=full
+  ?`<circle cx="${vertex.x}" cy="${vertex.y}" r="${drawRadius}" fill="#f2f8f6" stroke="#92b6ae"/>`
+  :`<path d="M${vertex.x} ${vertex.y} L${first.x} ${first.y} A${drawRadius} ${drawRadius} 0 0 0 ${last.x} ${last.y} Z" fill="#f2f8f6" stroke="#92b6ae"/>`;
+ for(let angle=0;angle<=limit;angle++){
+  if(full&&angle===360)break;
+  const major=angle%(full?30:10)===0,tick=major?12:angle%5===0?8:4;
+  const p=drawPoint(angle,drawRadius-tick),q=drawPoint(angle,drawRadius);
+  markup+=`<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#41616b" stroke-width="${major?1.5:0.8}"/>`;
+  if(major){
+   const label=drawPoint(angle,drawRadius+23);
+   markup+=`<text x="${label.x}" y="${label.y}" text-anchor="middle" dominant-baseline="central" fill="#24434b" font-size="16">${angle}°</text>`;
+  }
+ }
+ const baseline=drawPoint(0,drawRadius+8);
+ $('drawAngleScale').innerHTML=markup+`<line x1="${vertex.x}" y1="${vertex.y}" x2="${baseline.x}" y2="${baseline.y}" stroke="#24434b" stroke-width="3"/><circle cx="${vertex.x}" cy="${vertex.y}" r="5" fill="#24434b"/>`;
+ renderDrawRay(0);
+}
+function setDrawFeedback(message,result=''){
+ const feedback=$('drawAngleFeedback');
+ feedback.textContent=message;
+ feedback.dataset.result=result;
+}
+function renderDrawRay(angle,demo=false){
+ const v=drawCenter,p=drawPoint(angle,drawRadius),start=drawPoint(0,46),end=drawPoint(angle,46);
+ const path=angle===360?`<circle cx="${v.x}" cy="${v.y}" r="46"/>`:
+  `<path d="M${start.x} ${start.y} A46 46 0 ${angle>180?1:0} 0 ${end.x} ${end.y}"/>`;
+ $('drawAngleRay').innerHTML=`<g fill="none" stroke="#147c75" stroke-width="3" ${demo?'stroke-dasharray="6 4"':''}>${path}<line x1="${v.x}" y1="${v.y}" x2="${p.x}" y2="${p.y}"/></g><circle cx="${p.x}" cy="${p.y}" r="9" fill="#147c75" stroke="white" stroke-width="2"/>`;
+ if(!demo){
+  drawBoard.setAttribute('aria-valuenow',String(angle));
+  $('drawAngleSubmit').disabled=drawSession.answer===null;
+ }
+}
+function selectDrawAngle(angle){
+ cancelAnimationFrame(drawFrame);
+ drawSession.answer=angle;
+ setDrawFeedback(' ');
+ renderDrawRay(angle);
+}
+function drawAngleAt(x,y,limit){
+ if(Math.hypot(x,y)<14)return null;
+ const bearing=(Math.atan2(-y,x)*180/Math.PI+360)%360;
+ if(bearing<=limit)return Math.round(bearing);
+ return bearing-limit<360-bearing?limit:0;
+}
+function moveDrawRay(event){
+ const matrix=drawBoard.getScreenCTM();
+ if(!matrix)return;
+ const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+ const angle=drawAngleAt(p.x-drawCenter.x,p.y-drawCenter.y,drawLimit(drawTask().level));
+ if(angle!==null)selectDrawAngle(angle);
+}
+drawBoard.addEventListener('pointerdown',event=>{
+ if(!drawSession||drawSession.checked||drawPointer!==null||event.button!==0)return;
+ drawPointer=event.pointerId;
+ drawBoard.setPointerCapture(event.pointerId);
+ moveDrawRay(event);
+});
+drawBoard.addEventListener('pointermove',event=>{
+ if(event.pointerId===drawPointer)moveDrawRay(event);
+});
+drawBoard.addEventListener('pointerup',event=>{
+ if(event.pointerId!==drawPointer)return;
+ moveDrawRay(event);
+ drawPointer=null;
+});
+drawBoard.addEventListener('pointercancel',event=>{
+ if(event.pointerId===drawPointer)drawPointer=null;
+});
+drawBoard.addEventListener('keydown',event=>{
+ if(!drawSession||drawSession.checked)return;
+ const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[event.key];
+ if(!delta)return;
+ event.preventDefault();
+ selectDrawAngle(Math.max(0,Math.min(drawLimit(drawTask().level),(drawSession.answer??0)+delta)));
+});
+function demonstrateDrawAngle(){
+ if(!drawSession||drawSession.checked||drawSession.kind==='exam')return;
+ cancelAnimationFrame(drawFrame);
+ const session=drawSession,goal=drawTask().value;
+ session.helped=session.kind==='practice';
+ const started=performance.now();
+ setDrawFeedback('So sieht ein Winkel von '+goal+'° aus. Probiere es selbst!');
+ session.answer=null;
+ renderDrawRay(0);
+ function animate(time){
+  if(drawSession!==session)return;
+  const fraction=Math.min(1,(time-started)/1000);
+  renderDrawRay(goal*fraction,true);
+  if(fraction<1)drawFrame=requestAnimationFrame(animate);
+ }
+ drawFrame=requestAnimationFrame(animate);
+}
+function checkDrawAngle(){
+ if(!drawSession||drawSession.checked||drawSession.answer===null)return;
+ const error=Math.abs(drawSession.answer-drawTask().value);
+ if(error>2){
+  setDrawFeedback(error<=5?'Fast richtig. Verschiebe den Schenkel ein kleines Stück.':'Der Winkel stimmt noch nicht. Schau auf die Skala.','wrong');
+  return;
+ }
+ if(drawSession.helped){
+  resetDrawAngleTask();
+  setDrawFeedback('Richtig! Zeichne denselben Winkel jetzt ohne Hilfe.','correct');
+  return;
+ }
+ drawSession.checked=true;
+ setDrawFeedback('Richtig gezeichnet!','correct');
+ $('drawAngleSubmit').hidden=true;
+ const last=drawSession.index+1===drawSession.sessionTasks.length;
+ $('drawAngleNext').textContent=last?'Zur Stufenauswahl':'Nächste Aufgabe';
+ $('drawAngleNext').hidden=false;
+ if(last&&drawSession.kind!=='tutor'){
+  const completedSession=drawSession;
+  markLevelComplete(completedSession.key);
+  setDrawFeedback(completedSession.kind==='exam'?'Prüfung geschafft!':'Stufe geschafft!','correct');
+  setTimeout(()=>{if(drawSession===completedSession)showDrawAngleLevels()},1700);
+ }
+}
+$('topicDrawAngles').onclick=showDrawAngleLevels;
+$('drawAngleTopics').onclick=goTopics;
+$('drawAngleBack').onclick=showDrawAngleLevels;
+for(const level of [1,2,3])$('drawAngleLevel'+level).onclick=()=>startDrawAngle('practice',level);
+$('drawAngleExam').onclick=()=>startDrawAngle('exam');
+$('drawAngleTutor').onclick=()=>startDrawAngle('tutor');
+$('drawAngleHelp').onclick=demonstrateDrawAngle;
+$('drawAngleSubmit').onclick=checkDrawAngle;
+$('drawAngleNext').onclick=()=>{
+ if(!drawSession?.checked)return;
+ if(++drawSession.index===drawSession.sessionTasks.length)showDrawAngleLevels();
+ else resetDrawAngleTask();
+};
 renderMenuDiagram();renderTriangle();goTopics();scheduleProgressExpiry();
 </script></body></html>
 
